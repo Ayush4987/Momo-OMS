@@ -23,7 +23,7 @@ The secret key is server-only. Never place it in frontend JavaScript, commit it 
    $env:ADMIN_SESSION_SECRET="use-a-long-random-secret"
    $env:PUBLIC_URL="https://your-live-site.example"
    $env:SUPABASE_URL="https://your-project-ref.supabase.co"
-   $env:SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
+   $env:SUPABASE_SECRET_KEY="your-server-only-secret-key"
    npm start
    ```
 

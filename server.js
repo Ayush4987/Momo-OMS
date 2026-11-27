@@ -25,6 +25,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVER_KEY, {
   auth: { autoRefreshToken: false, persistSession: false }
 });
 
+let supabaseHost = 'invalid';
+try {
+  supabaseHost = new URL(SUPABASE_URL).host;
+} catch (error) {
+  console.error('Supabase URL is not a valid URL.');
+}
+console.log(`Supabase configuration: host=${supabaseHost}, serverKeyPresent=${Boolean(SUPABASE_SERVER_KEY)}`);
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -44,6 +52,9 @@ function serializeOrder(order) {
 function databaseError(error) {
   const wrapped = new Error(error.message || 'Database request failed.');
   wrapped.status = 503;
+  wrapped.code = error.code;
+  wrapped.details = error.details;
+  wrapped.hint = error.hint;
   wrapped.cause = error;
   return wrapped;
 }
@@ -197,11 +208,36 @@ app.get('/api/qr', async (request, response, next) => {
 });
 
 app.get('/api/qr-info', (request, response) => response.json({ url: `${getPublicUrl(request)}/` }));
+
+app.get('/api/health', async (request, response) => {
+  const { error } = await supabase.from('orders').select('id', { count: 'exact', head: true });
+  if (error) {
+    console.error(JSON.stringify({
+      type: 'supabase_health_check_failed',
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint
+    }));
+    return response.status(503).json({ ok: false, error: 'Database unavailable.' });
+  }
+  response.json({ ok: true });
+});
+
 app.get('/admin', (request, response) => response.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/{*splat}', (request, response) => response.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.use((error, request, response, next) => {
-  console.error(`Request failed: ${error.message}`);
+  console.error(JSON.stringify({
+    type: 'request_failed',
+    method: request.method,
+    path: request.originalUrl,
+    status: error.status || 500,
+    code: error.code,
+    message: error.message,
+    details: error.details,
+    hint: error.hint
+  }));
   if (response.headersSent) return next(error);
   const status = Number.isInteger(error.status) ? error.status : 500;
   response.status(status).json({ error: status === 503 ? 'The database is temporarily unavailable. Please try again.' : 'The server could not complete that request.' });
