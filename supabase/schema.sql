@@ -22,3 +22,9 @@ create index if not exists orders_token_idx
   on public.orders (token desc);
 
 alter table public.orders enable row level security;
+
+-- The Express backend uses Supabase's server-only service_role/secret key.
+-- Keep this key out of browser code and never commit it to Git.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.orders to service_role;
+grant usage, select on sequence public.orders_token_seq to service_role;
