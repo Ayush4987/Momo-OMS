@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momo Sapiens | Order</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="page-shell">
+    <section class="hero">
+      <img class="brand-logo" src="/momo-logo.jpeg" alt="Momo Corner logo">
+    </section>
+    <section class="order-card" id="orderView">
+      <div class="card-title"><span>YOUR ORDER</span><small>Prices per plate</small></div>
+      <div class="item-row">
+        <div><h2>Chicken Momo</h2><p>₹79 / plate</p></div>
+        <div class="stepper"><button type="button" aria-label="Remove chicken momo" data-change="chicken:-1">−</button><output id="chickenCount">0</output><button type="button" aria-label="Add chicken momo" data-change="chicken:1">+</button></div>
+      </div>
+      <div class="item-row">
+        <div><h2>Paneer Momo</h2><p>₹69 / plate</p></div>
+        <div class="stepper"><button type="button" aria-label="Remove paneer momo" data-change="paneer:-1">−</button><output id="paneerCount">0</output><button type="button" aria-label="Add paneer momo" data-change="paneer:1">+</button></div>
+      </div>
+      <div class="total"><span>Total</span><strong id="total">₹0</strong></div>
+      <button type="button" class="primary-button" id="placeOrder" disabled>Place Order</button>
+      <p class="notice" id="orderMessage">Choose one or more plates to continue.</p>
+    </section>
+    <section class="token-card hidden" id="tokenView" aria-live="polite">
+      <div class="eyebrow">YOUR TOKENS</div>
+      <p id="tokenIntro">Your latest token</p>
+      <strong class="token-number" id="tokenNumber">01</strong>
+      <div class="receipt" id="receipt"></div>
+      <p class="collect-note">Please pay at the counter and show this token when collecting your momos.</p>
+      <div class="history-heading"><h2>All your tokens</h2></div>
+      <div class="token-history" id="tokenHistory"></div>
+      <button type="button" class="secondary-button" id="newOrder">Place another order</button>
+    </section>
+  </main>
+  <script src="/order.js"></script>
+</body>
+</html>
