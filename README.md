@@ -2,6 +2,15 @@
 
 A token-based ordering site for Chicken Momo (₹79) and Paneer Momo (₹69).
 
+## Set up Supabase
+
+1. Create or open a Supabase project.
+2. Open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql).
+3. Copy the project URL and the server-only **secret key** (`sb_secret_...`) from Supabase project settings.
+4. Put them in your local `.env` or in your hosting provider's environment variables.
+
+The secret key is server-only. Never place it in frontend JavaScript, commit it to Git, or expose it as a browser environment variable. The app also supports the older `service_role` key through `SUPABASE_SERVICE_ROLE_KEY` if needed.
+
 ## Run it locally
 
 1. Install Node.js 18 or newer.
@@ -11,7 +20,10 @@ A token-based ordering site for Chicken Momo (₹79) and Paneer Momo (₹69).
    **PowerShell**
    ```powershell
    $env:ADMIN_PIN="your-private-pin"
+   $env:ADMIN_SESSION_SECRET="use-a-long-random-secret"
    $env:PUBLIC_URL="https://your-live-site.example"
+   $env:SUPABASE_URL="https://your-project-ref.supabase.co"
+   $env:SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
    npm start
    ```
 
@@ -21,11 +33,14 @@ If `ADMIN_PIN` is not set, the temporary development PIN is `momo-admin`. Do not
 
 ## Publish it for customers
 
-Deploy this folder to any Node.js host (for example Render, Railway, or a VPS). Configure these two environment variables in the host's dashboard:
+Deploy this folder to Vercel or any Node.js host. Configure these environment variables in the host's dashboard:
 
 - `ADMIN_PIN`: a private PIN for staff
+- `ADMIN_SESSION_SECRET`: a long random secret for signing staff sessions
 - `PUBLIC_URL`: the exact public HTTPS address of the deployed site, such as `https://momo-corner.onrender.com`
+- `SUPABASE_URL`: your Supabase project URL
+- `SUPABASE_SECRET_KEY`: your Supabase server-only secret key
 
 After deploying, visit `/admin`, sign in, and download the **Customer ordering QR**. It will take customers directly to the public ordering page. Keep `/admin` for staff; it is intentionally not linked from the customer page.
 
-Orders are saved in `data/orders.json`. For a host that has an ephemeral filesystem, attach persistent storage to the `data` directory or replace this file store with a managed database before relying on it long-term.
+Orders are saved in the Supabase `public.orders` table, so they persist across Vercel deployments and function instances.

@@ -1,10 +1,10 @@
 require('dotenv').config();
 
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const QRCode = require('qrcode');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -12,29 +12,40 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_PIN = process.env.ADMIN_PIN || 'momo-admin';
 const ADMIN_SESSION_TTL_SECONDS = Math.max(300, Number.parseInt(process.env.ADMIN_SESSION_TTL_SECONDS, 10) || 28800);
 const ADMIN_SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || ADMIN_PIN;
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVER_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const CUSTOMER_COOKIE = 'momo_customer_id';
 const CUSTOMER_COOKIE_TTL_SECONDS = 31536000;
-const DATA_DIR = path.join(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'orders.json');
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-if (!fs.existsSync(DATA_FILE)) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify({ lastToken: 0, orders: [] }, null, 2));
+if (!SUPABASE_URL || !SUPABASE_SERVER_KEY) {
+  throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be configured.');
 }
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVER_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false }
+});
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-function readStore() {
-  const contents = fs.readFileSync(DATA_FILE, 'utf8').trim();
-  if (!contents) return { lastToken: 0, orders: [] };
-  return JSON.parse(contents);
+function serializeOrder(order) {
+  return {
+    id: order.id,
+    customerId: order.customer_id,
+    token: Number(order.token),
+    chicken: order.chicken,
+    paneer: order.paneer,
+    total: order.total,
+    paymentStatus: order.payment_status,
+    createdAt: order.created_at
+  };
 }
 
-function writeStore(store) {
-  const temporary = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(store, null, 2));
-  fs.renameSync(temporary, DATA_FILE);
+function databaseError(error) {
+  const wrapped = new Error(error.message || 'Database request failed.');
+  wrapped.status = 503;
+  wrapped.cause = error;
+  return wrapped;
 }
 
 function cookieValue(request, name) {
@@ -45,7 +56,7 @@ function cookieValue(request, name) {
 
 function getCustomerId(request, response) {
   const existingId = cookieValue(request, CUSTOMER_COOKIE);
-  if (existingId) return existingId;
+  if (existingId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingId)) return existingId;
 
   const customerId = crypto.randomUUID();
   response.append('Set-Cookie', `${CUSTOMER_COOKIE}=${customerId}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${CUSTOMER_COOKIE_TTL_SECONDS}`);
@@ -92,43 +103,47 @@ function getPublicUrl(request) {
   return (process.env.PUBLIC_URL || `${request.protocol}://${request.get('host')}`).replace(/\/$/, '');
 }
 
-app.post('/api/orders', (request, response) => {
+app.post('/api/orders', async (request, response, next) => {
   const chicken = Number.parseInt(request.body.chicken, 10) || 0;
   const paneer = Number.parseInt(request.body.paneer, 10) || 0;
   if (chicken < 0 || paneer < 0 || chicken + paneer < 1 || chicken > 50 || paneer > 50) {
     return response.status(400).json({ error: 'Please select at least one plate (up to 50 of each type).' });
   }
 
-  const store = readStore();
-  const customerId = getCustomerId(request, response);
-  const order = {
-    id: crypto.randomUUID(),
-    customerId,
-    token: store.lastToken + 1,
-    chicken,
-    paneer,
-    total: chicken * 79 + paneer * 69,
-    paymentStatus: 'unpaid',
-    createdAt: new Date().toISOString()
-  };
-  store.lastToken = order.token;
-  store.orders.unshift(order);
-  writeStore(store);
-  response.status(201).json(order);
+  try {
+    const customerId = getCustomerId(request, response);
+    const { data, error } = await supabase
+      .from('orders')
+      .insert({
+        customer_id: customerId,
+        chicken,
+        paneer,
+        total: chicken * 79 + paneer * 69
+      })
+      .select('*')
+      .single();
+
+    if (error) throw databaseError(error);
+    response.status(201).json(serializeOrder(data));
+  } catch (error) {
+    next(error);
+  }
 });
 
-app.get('/api/orders/tokens', (request, response) => {
-  const customerId = getCustomerId(request, response);
-  const tokens = readStore().orders.filter(order => order.customerId === customerId).map(order => ({
-    id: order.id,
-    token: order.token,
-    chicken: order.chicken,
-    paneer: order.paneer,
-    total: order.total,
-    paymentStatus: order.paymentStatus,
-    createdAt: order.createdAt
-  }));
-  response.json(tokens);
+app.get('/api/orders/tokens', async (request, response, next) => {
+  try {
+    const customerId = getCustomerId(request, response);
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('customer_id', customerId)
+      .order('token', { ascending: false });
+
+    if (error) throw databaseError(error);
+    response.json(data.map(serializeOrder));
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post('/api/admin/login', (request, response) => {
@@ -144,19 +159,34 @@ app.post('/api/admin/logout', adminOnly, (request, response) => {
   response.json({ ok: true });
 });
 
-app.get('/api/admin/orders', adminOnly, (request, response) => {
-  response.json(readStore().orders);
+app.get('/api/admin/orders', adminOnly, async (request, response, next) => {
+  try {
+    const { data, error } = await supabase.from('orders').select('*').order('token', { ascending: false });
+    if (error) throw databaseError(error);
+    response.json(data.map(serializeOrder));
+  } catch (error) {
+    next(error);
+  }
 });
 
-app.patch('/api/admin/orders/:id/payment', adminOnly, (request, response) => {
+app.patch('/api/admin/orders/:id/payment', adminOnly, async (request, response, next) => {
   const status = request.body.paymentStatus;
   if (!['paid', 'unpaid'].includes(status)) return response.status(400).json({ error: 'Invalid payment status.' });
-  const store = readStore();
-  const order = store.orders.find(item => item.id === request.params.id);
-  if (!order) return response.status(404).json({ error: 'Order not found.' });
-  order.paymentStatus = status;
-  writeStore(store);
-  response.json(order);
+
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .update({ payment_status: status })
+      .eq('id', request.params.id)
+      .select('*')
+      .maybeSingle();
+
+    if (error) throw databaseError(error);
+    if (!data) return response.status(404).json({ error: 'Order not found.' });
+    response.json(serializeOrder(data));
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get('/api/qr', async (request, response, next) => {
@@ -173,7 +203,8 @@ app.get('/{*splat}', (request, response) => response.sendFile(path.join(__dirnam
 app.use((error, request, response, next) => {
   console.error(`Request failed: ${error.message}`);
   if (response.headersSent) return next(error);
-  response.status(500).json({ error: 'The server could not complete that request.' });
+  const status = Number.isInteger(error.status) ? error.status : 500;
+  response.status(status).json({ error: status === 503 ? 'The database is temporarily unavailable. Please try again.' : 'The server could not complete that request.' });
 });
 
 const server = app.listen(PORT, () => console.log(`Momo OMS is running at http://localhost:${PORT}`));
