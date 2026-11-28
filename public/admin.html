@@ -20,8 +20,10 @@
         <div class="summary"><div><span>Total orders</span><strong id="orderCount">0</strong></div><div><span>Awaiting payment</span><strong id="unpaidCount">0</strong></div><div><span>Total received</span><strong id="totalReceived">₹0</strong></div><div><span>Veg momo left</span><strong id="vegMomoPlatesRemaining">0</strong></div><div><span>Non-veg momo left</span><strong id="nonVegMomoPlatesRemaining">0</strong></div></div>
         <!-- <aside class="qr-panel"><img src="/api/qr" alt="QR code for customer ordering page"><div><strong>Customer ordering QR</strong><p id="publicUrl">Loading…</p><a href="/api/qr" download="momo-ordering-qr.svg">Download QR</a></div></aside> -->
       </div>
+      <button type="button" class="menu-controls-trigger" id="menuControlsOpen">Menu availability</button>
+      <div class="menu-controls-backdrop" id="menuControlsBackdrop"></div>
       <section class="menu-controls" aria-labelledby="menuControlsTitle">
-        <div class="menu-controls-heading"><div><div class="eyebrow">MENU CONTROL</div><h2 id="menuControlsTitle">Menu availability</h2></div><p>Disable an item when it is temporarily unavailable. Shared momo pools still apply.</p></div>
+        <div class="menu-controls-heading"><div><div class="eyebrow">MENU CONTROL</div><h2 id="menuControlsTitle">Menu availability</h2></div><button type="button" class="menu-controls-close" id="menuControlsClose" aria-label="Close menu availability">×</button><p>Disable an item when it is temporarily unavailable. Shared momo pools still apply.</p></div>
         <div class="menu-control-grid">
           <button type="button" class="menu-toggle" data-menu-item="vegMomoSteam"><span>Veg momo steam</span><strong>Available</strong></button>
           <button type="button" class="menu-toggle" data-menu-item="nonVegMomoSteam"><span>Non veg momo steam</span><strong>Available</strong></button>

@@ -142,6 +142,15 @@ document.querySelectorAll('[data-menu-item]').forEach(button => button.addEventL
   const item = button.dataset.menuItem;
   updateMenuAvailability(item, menuAvailability[item] === false, button);
 }));
+const menuControls = document.querySelector('.menu-controls');
+const menuControlsBackdrop = document.querySelector('#menuControlsBackdrop');
+const setMenuControlsOpen = open => {
+  menuControls.classList.toggle('open', open);
+  menuControlsBackdrop.classList.toggle('open', open);
+};
+document.querySelector('#menuControlsOpen').addEventListener('click', () => setMenuControlsOpen(true));
+document.querySelector('#menuControlsClose').addEventListener('click', () => setMenuControlsOpen(false));
+menuControlsBackdrop.addEventListener('click', () => setMenuControlsOpen(false));
 document.querySelector('#refresh').addEventListener('click', loadOrders);
 document.querySelector('#logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
 loadOrders();
