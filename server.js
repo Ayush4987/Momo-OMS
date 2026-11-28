@@ -263,13 +263,7 @@ app.get('/api/qr-info', (request, response) => response.json({ url: `${getPublic
 app.get('/api/health', async (request, response) => {
   const { error } = await supabase.from('orders').select('id', { count: 'exact', head: true });
   if (error) {
-    console.error(JSON.stringify({
-      type: 'supabase_health_check_failed',
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint
-    }));
+    console.error(JSON.stringify({ type: 'supabase_health_check_failed', code: error.code, message: error.message, details: error.details, hint: error.hint }));
     return response.status(503).json({ ok: false, error: 'Database unavailable.' });
   }
   response.json({ ok: true });
@@ -279,16 +273,7 @@ app.get('/admin', (request, response) => response.sendFile(path.join(__dirname, 
 app.get('/{*splat}', (request, response) => response.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.use((error, request, response, next) => {
-  console.error(JSON.stringify({
-    type: 'request_failed',
-    method: request.method,
-    path: request.originalUrl,
-    status: error.status || 500,
-    code: error.code,
-    message: error.message,
-    details: error.details,
-    hint: error.hint
-  }));
+  console.error(JSON.stringify({ type: 'request_failed', method: request.method, path: request.originalUrl, status: error.status || 500, code: error.code, message: error.message, details: error.details, hint: error.hint }));
   if (response.headersSent) return next(error);
   const status = Number.isInteger(error.status) ? error.status : 500;
   response.status(status).json({ error: status === 503 ? 'The database is temporarily unavailable. Please try again.' : 'The server could not complete that request.' });
