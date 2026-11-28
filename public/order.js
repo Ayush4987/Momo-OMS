@@ -81,13 +81,7 @@ function updateAvailabilityControls() {
       button.disabled = unavailable || (button.dataset.change === `${kind}:1` && pool ? selected[pool] >= stock : false);
     });
     row.classList.toggle('unavailable', unavailable);
-<<<<<<< HEAD
     message.textContent = unavailable ? 'Not available at the moment' : '';
-=======
-    if (stock === null) message.textContent = 'Checking availability…';
-    else if (stock === 0) message.textContent = 'Not available at the moment';
-    else message.textContent = `${stock.toLocaleString('en-IN')} plates remaining`;
->>>>>>> 4d464654b540bc15de0b1442d1ff42479703714c
   }
 }
 
