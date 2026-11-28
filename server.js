@@ -132,7 +132,7 @@ app.post('/api/orders', async (request, response, next) => {
       .single();
 
     if (error) {
-      if (error.code === 'P0001' && error.message === 'Not enough momo plates remaining.') {
+      if (error.code === 'P0001' && error.message.startsWith('Not enough ')) {
         return response.status(409).json({ error: error.message });
       }
       throw databaseError(error);
@@ -186,7 +186,7 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
   try {
     const [{ data: orders, error: ordersError }, { data: settings, error: settingsError }] = await Promise.all([
       supabase.from('orders').select('total, payment_status'),
-      supabase.from('app_settings').select('plates_remaining').eq('id', true).single()
+      supabase.from('app_settings').select('chicken_plates_remaining, paneer_plates_remaining').eq('id', true).single()
     ]);
 
     if (ordersError) throw databaseError(ordersError);
@@ -196,28 +196,36 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
       .filter(order => order.payment_status === 'paid')
       .reduce((sum, order) => sum + Number(order.total || 0), 0);
 
-    response.json({ totalReceived, platesRemaining: settings.plates_remaining });
+    response.json({
+      totalReceived,
+      chickenPlatesRemaining: settings.chicken_plates_remaining,
+      paneerPlatesRemaining: settings.paneer_plates_remaining
+    });
   } catch (error) {
     next(error);
   }
 });
 
 app.patch('/api/admin/inventory', adminOnly, async (request, response, next) => {
-  const platesRemaining = Number.parseInt(request.body.platesRemaining, 10);
-  if (!Number.isInteger(platesRemaining) || platesRemaining < 0 || platesRemaining > 100000) {
-    return response.status(400).json({ error: 'Enter a remaining plate count from 0 to 100,000.' });
+  const chickenPlatesRemaining = Number.parseInt(request.body.chickenPlatesRemaining, 10);
+  const paneerPlatesRemaining = Number.parseInt(request.body.paneerPlatesRemaining, 10);
+  if (![chickenPlatesRemaining, paneerPlatesRemaining].every(value => Number.isInteger(value) && value >= 0 && value <= 100000)) {
+    return response.status(400).json({ error: 'Enter chicken and paneer counts from 0 to 100,000.' });
   }
 
   try {
     const { data, error } = await supabase
       .from('app_settings')
-      .update({ plates_remaining: platesRemaining, updated_at: new Date().toISOString() })
+      .update({ chicken_plates_remaining: chickenPlatesRemaining, paneer_plates_remaining: paneerPlatesRemaining, updated_at: new Date().toISOString() })
       .eq('id', true)
-      .select('plates_remaining')
+      .select('chicken_plates_remaining, paneer_plates_remaining')
       .single();
 
     if (error) throw databaseError(error);
-    response.json({ platesRemaining: data.plates_remaining });
+    response.json({
+      chickenPlatesRemaining: data.chicken_plates_remaining,
+      paneerPlatesRemaining: data.paneer_plates_remaining
+    });
   } catch (error) {
     next(error);
   }

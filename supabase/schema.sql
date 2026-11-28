@@ -18,6 +18,8 @@ create table if not exists public.orders (
 create table if not exists public.app_settings (
   id boolean primary key default true check (id),
   plates_remaining integer not null default 0 check (plates_remaining >= 0),
+  chicken_plates_remaining integer not null default 0 check (chicken_plates_remaining >= 0),
+  paneer_plates_remaining integer not null default 0 check (paneer_plates_remaining >= 0),
   updated_at timestamptz not null default now()
 );
 
@@ -26,6 +28,10 @@ values (true, 0)
 on conflict (id) do nothing;
 
 alter table public.app_settings enable row level security;
+
+alter table public.app_settings
+  add column if not exists chicken_plates_remaining integer not null default 0 check (chicken_plates_remaining >= 0),
+  add column if not exists paneer_plates_remaining integer not null default 0 check (paneer_plates_remaining >= 0);
 
 create index if not exists orders_customer_token_idx
   on public.orders (customer_id, token desc);
@@ -106,8 +112,8 @@ set search_path = public, pg_catalog
 as $$
 declare
   v_order public.orders;
-  v_total_plates integer;
-  v_plates_remaining integer;
+  v_chicken_remaining integer;
+  v_paneer_remaining integer;
 begin
   if p_chicken is null or p_paneer is null
     or p_chicken < 0 or p_paneer < 0
@@ -118,24 +124,28 @@ begin
       message = 'Please select at least one plate (up to 50 of each type).';
   end if;
 
-  v_total_plates := p_chicken + p_paneer;
-
-  select plates_remaining
-    into v_plates_remaining
+  select chicken_plates_remaining, paneer_plates_remaining
+    into v_chicken_remaining, v_paneer_remaining
     from public.app_settings
    where id = true
    for update;
 
-  if v_plates_remaining is null then
+  if v_chicken_remaining is null or v_paneer_remaining is null then
     raise exception using
       errcode = 'P0001',
       message = 'Plate inventory has not been configured.';
   end if;
 
-  if v_plates_remaining < v_total_plates then
+  if v_chicken_remaining < p_chicken then
     raise exception using
       errcode = 'P0001',
-      message = 'Not enough momo plates remaining.';
+      message = 'Not enough chicken momo plates remaining.';
+  end if;
+
+  if v_paneer_remaining < p_paneer then
+    raise exception using
+      errcode = 'P0001',
+      message = 'Not enough paneer momo plates remaining.';
   end if;
 
   insert into public.orders (customer_id, chicken, paneer, total)
@@ -143,7 +153,8 @@ begin
   returning * into v_order;
 
   update public.app_settings
-     set plates_remaining = plates_remaining - v_total_plates,
+     set chicken_plates_remaining = chicken_plates_remaining - p_chicken,
+         paneer_plates_remaining = paneer_plates_remaining - p_paneer,
          updated_at = now()
    where id = true;
 

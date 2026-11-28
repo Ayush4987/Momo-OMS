@@ -21,8 +21,10 @@ async function loadOrders() {
   document.querySelector('#orderCount').textContent = orders.length;
   document.querySelector('#unpaidCount').textContent = orders.filter(order => order.paymentStatus === 'unpaid').length;
   document.querySelector('#totalReceived').textContent = money(summary.totalReceived);
-  document.querySelector('#platesRemaining').textContent = summary.platesRemaining.toLocaleString('en-IN');
-  document.querySelector('#platesInput').value = summary.platesRemaining;
+  document.querySelector('#chickenPlatesRemaining').textContent = summary.chickenPlatesRemaining.toLocaleString('en-IN');
+  document.querySelector('#paneerPlatesRemaining').textContent = summary.paneerPlatesRemaining.toLocaleString('en-IN');
+  document.querySelector('#chickenPlatesInput').value = summary.chickenPlatesRemaining;
+  document.querySelector('#paneerPlatesInput').value = summary.paneerPlatesRemaining;
   renderOrders();
 }
 
@@ -109,7 +111,7 @@ document.querySelector('#inventoryForm').addEventListener('submit', async event 
   button.disabled = true;
   message.textContent = 'Saving…';
   try {
-    const result = await fetch('/api/admin/inventory', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platesRemaining: document.querySelector('#platesInput').value }) });
+    const result = await fetch('/api/admin/inventory', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chickenPlatesRemaining: document.querySelector('#chickenPlatesInput').value, paneerPlatesRemaining: document.querySelector('#paneerPlatesInput').value }) });
     const data = await result.json();
     if (!result.ok) throw new Error(data.error || 'Unable to save plate count.');
     message.textContent = 'Plate count saved.';
