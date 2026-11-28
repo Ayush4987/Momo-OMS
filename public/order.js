@@ -116,9 +116,9 @@ function updateAvailabilityControls() {
     if (stock !== null && quantities[kind] > stock) quantities[kind] = stock;
     plusButton.disabled = stock === 0 || (stock !== null && quantities[kind] >= stock);
     row.classList.toggle('unavailable', unavailable);
-    if (stock === null) message.textContent = 'Checking availability…';
-    else if (stock === 0) message.textContent = 'Not available at the moment';
-    else message.textContent = `${stock.toLocaleString('en-IN')} plates remaining`;
+    // if (stock === null) message.textContent = 'Checking availability…';
+    // else if (stock === 0) message.textContent = 'Not available at the moment';
+    // else message.textContent = `${stock.toLocaleString('en-IN')} plates remaining`;
   }
 };
 
