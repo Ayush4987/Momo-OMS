@@ -9,12 +9,20 @@ const pendingPayments = new Map();
 const showDashboard = () => { loginPanel.classList.add('hidden'); dashboard.classList.remove('hidden'); loadOrders(); };
 
 async function loadOrders() {
-  const result = await fetch('/api/admin/orders', { credentials: 'same-origin', cache: 'no-store' });
-  if (result.status === 401) { dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); return; }
-  orders = await result.json();
+  const [ordersResult, summaryResult] = await Promise.all([
+    fetch('/api/admin/orders', { credentials: 'same-origin', cache: 'no-store' }),
+    fetch('/api/admin/summary', { credentials: 'same-origin', cache: 'no-store' })
+  ]);
+  if (ordersResult.status === 401 || summaryResult.status === 401) { dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); return; }
+  if (!ordersResult.ok || !summaryResult.ok) throw new Error('Unable to load dashboard data.');
+  orders = await ordersResult.json();
+  const summary = await summaryResult.json();
   loginPanel.classList.add('hidden'); dashboard.classList.remove('hidden');
   document.querySelector('#orderCount').textContent = orders.length;
   document.querySelector('#unpaidCount').textContent = orders.filter(order => order.paymentStatus === 'unpaid').length;
+  document.querySelector('#totalReceived').textContent = money(summary.totalReceived);
+  document.querySelector('#platesRemaining').textContent = summary.platesRemaining.toLocaleString('en-IN');
+  document.querySelector('#platesInput').value = summary.platesRemaining;
   renderOrders();
 }
 
@@ -94,6 +102,24 @@ document.querySelectorAll('[data-filter]').forEach(button => button.addEventList
   renderOrders();
 }));
 document.querySelector('#refresh').addEventListener('click', loadOrders);
+document.querySelector('#inventoryForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const message = document.querySelector('#inventoryMessage');
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message.textContent = 'Saving…';
+  try {
+    const result = await fetch('/api/admin/inventory', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platesRemaining: document.querySelector('#platesInput').value }) });
+    const data = await result.json();
+    if (!result.ok) throw new Error(data.error || 'Unable to save plate count.');
+    message.textContent = 'Plate count saved.';
+    await loadOrders();
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.querySelector('#logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
 loadOrders();
 setInterval(() => { if (!dashboard.classList.contains('hidden')) loadOrders(); }, 15000);

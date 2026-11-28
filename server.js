@@ -124,17 +124,19 @@ app.post('/api/orders', async (request, response, next) => {
   try {
     const customerId = getCustomerId(request, response);
     const { data, error } = await supabase
-      .from('orders')
-      .insert({
-        customer_id: customerId,
-        chicken,
-        paneer,
-        total: chicken * 79 + paneer * 69
+      .rpc('create_order', {
+        p_customer_id: customerId,
+        p_chicken: chicken,
+        p_paneer: paneer
       })
-      .select('*')
       .single();
 
-    if (error) throw databaseError(error);
+    if (error) {
+      if (error.code === 'P0001' && error.message === 'Not enough momo plates remaining.') {
+        return response.status(409).json({ error: error.message });
+      }
+      throw databaseError(error);
+    }
     response.status(201).json(serializeOrder(data));
   } catch (error) {
     next(error);
@@ -175,6 +177,47 @@ app.get('/api/admin/orders', adminOnly, async (request, response, next) => {
     const { data, error } = await supabase.from('orders').select('*').order('token', { ascending: false });
     if (error) throw databaseError(error);
     response.json(data.map(serializeOrder));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
+  try {
+    const [{ data: orders, error: ordersError }, { data: settings, error: settingsError }] = await Promise.all([
+      supabase.from('orders').select('total, payment_status'),
+      supabase.from('app_settings').select('plates_remaining').eq('id', true).single()
+    ]);
+
+    if (ordersError) throw databaseError(ordersError);
+    if (settingsError) throw databaseError(settingsError);
+
+    const totalReceived = orders
+      .filter(order => order.payment_status === 'paid')
+      .reduce((sum, order) => sum + Number(order.total || 0), 0);
+
+    response.json({ totalReceived, platesRemaining: settings.plates_remaining });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.patch('/api/admin/inventory', adminOnly, async (request, response, next) => {
+  const platesRemaining = Number.parseInt(request.body.platesRemaining, 10);
+  if (!Number.isInteger(platesRemaining) || platesRemaining < 0 || platesRemaining > 100000) {
+    return response.status(400).json({ error: 'Enter a remaining plate count from 0 to 100,000.' });
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .update({ plates_remaining: platesRemaining, updated_at: new Date().toISOString() })
+      .eq('id', true)
+      .select('plates_remaining')
+      .single();
+
+    if (error) throw databaseError(error);
+    response.json({ platesRemaining: data.plates_remaining });
   } catch (error) {
     next(error);
   }
