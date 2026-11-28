@@ -73,12 +73,14 @@ function updateOrder() {
 function updateAvailabilityControls() {
   const selected = { vegMomo: quantities.vegMomoSteam + quantities.kotheyVegMomo, nonVegMomo: quantities.nonVegMomoSteam + quantities.kotheyNonVegMomo };
   for (const kind of Object.keys(quantities)) {
-    const pool = poolFor[kind]; const stock = pool ? availability[pool] : null;
+    const pool = poolFor[kind] || null; const stock = pool ? availability[pool] : null;
     const row = document.querySelector(`[data-kind="${kind}"]`); const plusButton = row.querySelector(`[data-change="${kind}:1"]`); const message = row.querySelector('.availability');
     const enabled = menuAvailability[kind] !== false;
-    const unavailable = !enabled || (pool && stock === 0);
+    const poolUnavailable = pool !== null && stock === 0;
+    const unavailable = !enabled || poolUnavailable;
     row.querySelectorAll('.stepper button').forEach(button => {
-      button.disabled = unavailable || (button.dataset.change === `${kind}:1` && pool ? selected[pool] >= stock : false);
+      const atPoolLimit = pool !== null && stock !== null && button.dataset.change === `${kind}:1` && selected[pool] >= stock;
+      button.disabled = unavailable || atPoolLimit;
     });
     row.classList.toggle('unavailable', unavailable);
     message.textContent = unavailable ? 'Not available at the moment' : '';
