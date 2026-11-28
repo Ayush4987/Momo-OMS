@@ -13,14 +13,12 @@
     </section>
     <section class="order-card" id="orderView">
       <div class="card-title"><span>YOUR ORDER</span><small>Prices per plate</small></div>
-      <div class="item-row">
-        <div><h2>Chicken Momo</h2><p>₹79 / plate</p><small class="availability" id="chickenAvailability"></small></div>
-        <div class="stepper"><button type="button" aria-label="Remove chicken momo" data-change="chicken:-1">−</button><output id="chickenCount">0</output><button type="button" aria-label="Add chicken momo" data-change="chicken:1">+</button></div>
-      </div>
-      <div class="item-row">
-        <div><h2>Paneer Momo</h2><p>₹69 / plate</p><small class="availability" id="paneerAvailability"></small></div>
-        <div class="stepper"><button type="button" aria-label="Remove paneer momo" data-change="paneer:-1">−</button><output id="paneerCount">0</output><button type="button" aria-label="Add paneer momo" data-change="paneer:1">+</button></div>
-      </div>
+      <div class="item-row" data-kind="vegMomoSteam"><div><h2>Veg momo steam</h2><p>₹69 / plate</p><small class="availability" id="vegMomoAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove veg momo steam" data-change="vegMomoSteam:-1">−</button><output id="vegMomoSteamCount">0</output><button type="button" aria-label="Add veg momo steam" data-change="vegMomoSteam:1">+</button></div></div>
+      <div class="item-row" data-kind="nonVegMomoSteam"><div><h2>Non veg momo steam</h2><p>₹79 / plate</p><small class="availability" id="nonVegMomoAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove non veg momo steam" data-change="nonVegMomoSteam:-1">−</button><output id="nonVegMomoSteamCount">0</output><button type="button" aria-label="Add non veg momo steam" data-change="nonVegMomoSteam:1">+</button></div></div>
+      <div class="item-row" data-kind="kotheyVegMomo"><div><h2>Kothey veg momo</h2><p>₹99 / plate</p><small class="availability" id="kotheyVegMomoAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove kothey veg momo" data-change="kotheyVegMomo:-1">−</button><output id="kotheyVegMomoCount">0</output><button type="button" aria-label="Add kothey veg momo" data-change="kotheyVegMomo:1">+</button></div></div>
+      <div class="item-row" data-kind="kotheyNonVegMomo"><div><h2>Kothey non veg momo</h2><p>₹119 / plate</p><small class="availability" id="kotheyNonVegMomoAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove kothey non veg momo" data-change="kotheyNonVegMomo:-1">−</button><output id="kotheyNonVegMomoCount">0</output><button type="button" aria-label="Add kothey non veg momo" data-change="kotheyNonVegMomo:1">+</button></div></div>
+      <div class="item-row" data-kind="soupVeg"><div><h2>Soup veg</h2><p>₹45 / plate</p><small class="availability" id="soupVegAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove soup veg" data-change="soupVeg:-1">−</button><output id="soupVegCount">0</output><button type="button" aria-label="Add soup veg" data-change="soupVeg:1">+</button></div></div>
+      <div class="item-row" data-kind="soupNonVeg"><div><h2>Soup non veg</h2><p>₹49 / plate</p><small class="availability" id="soupNonVegAvailability"></small></div><div class="stepper"><button type="button" aria-label="Remove soup non veg" data-change="soupNonVeg:-1">−</button><output id="soupNonVegCount">0</output><button type="button" aria-label="Add soup non veg" data-change="soupNonVeg:1">+</button></div></div>
       <div class="total"><span>Total</span><strong id="total">₹0</strong></div>
       <button type="button" class="primary-button" id="placeOrder" disabled>Place Order</button>
       <p class="notice" id="orderMessage">Choose one or more plates to continue.</p>

@@ -17,9 +17,20 @@
     <section id="dashboard" class="hidden">
       <header class="dashboard-header"><div class="dashboard-title"><div class="eyebrow">MOMO SAPIENS</div><h1>Live orders</h1></div><div class="header-actions"><button class="icon-button" id="refresh" title="Refresh orders">↻</button><button class="text-button" id="logout">Log out</button></div></header>
       <div class="dashboard-tools">
-        <div class="summary"><div><span>Total orders</span><strong id="orderCount">0</strong></div><div><span>Awaiting payment</span><strong id="unpaidCount">0</strong></div><div><span>Total received</span><strong id="totalReceived">₹0</strong></div><div><span>Chicken left</span><strong id="chickenPlatesRemaining">0</strong></div><div><span>Paneer left</span><strong id="paneerPlatesRemaining">0</strong></div></div>
+        <div class="summary"><div><span>Total orders</span><strong id="orderCount">0</strong></div><div><span>Awaiting payment</span><strong id="unpaidCount">0</strong></div><div><span>Total received</span><strong id="totalReceived">₹0</strong></div><div><span>Veg momo left</span><strong id="vegMomoPlatesRemaining">0</strong></div><div><span>Non-veg momo left</span><strong id="nonVegMomoPlatesRemaining">0</strong></div></div>
         <!-- <aside class="qr-panel"><img src="/api/qr" alt="QR code for customer ordering page"><div><strong>Customer ordering QR</strong><p id="publicUrl">Loading…</p><a href="/api/qr" download="momo-ordering-qr.svg">Download QR</a></div></aside> -->
       </div>
+      <section class="menu-controls" aria-labelledby="menuControlsTitle">
+        <div class="menu-controls-heading"><div><div class="eyebrow">MENU CONTROL</div><h2 id="menuControlsTitle">Menu availability</h2></div><p>Disable an item when it is temporarily unavailable. Shared momo pools still apply.</p></div>
+        <div class="menu-control-grid">
+          <button type="button" class="menu-toggle" data-menu-item="vegMomoSteam"><span>Veg momo steam</span><strong>Available</strong></button>
+          <button type="button" class="menu-toggle" data-menu-item="nonVegMomoSteam"><span>Non veg momo steam</span><strong>Available</strong></button>
+          <button type="button" class="menu-toggle" data-menu-item="kotheyVegMomo"><span>Kothey veg momo</span><strong>Available</strong></button>
+          <button type="button" class="menu-toggle" data-menu-item="kotheyNonVegMomo"><span>Kothey non veg momo</span><strong>Available</strong></button>
+          <button type="button" class="menu-toggle" data-menu-item="soupVeg"><span>Soup veg</span><strong>Available</strong></button>
+          <button type="button" class="menu-toggle" data-menu-item="soupNonVeg"><span>Soup non veg</span><strong>Available</strong></button>
+        </div>
+      </section>
       <div class="payment-filter" role="tablist" aria-label="Filter orders by payment status"><button class="filter-button active" data-filter="unpaid" role="tab" aria-selected="true">Unpaid</button><button class="filter-button" data-filter="paid" role="tab" aria-selected="false">Paid</button></div>
       <div class="table-wrap"><table><thead><tr><th>Token</th><th>Order</th><th>Total</th><th>Placed at</th><th>Payment</th></tr></thead><tbody id="orders"><tr><td colspan="5" class="empty">No orders yet.</td></tr></tbody></table></div>
     </section>

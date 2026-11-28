@@ -5,6 +5,7 @@ const money = value => `₹${value.toLocaleString('en-IN')}`;
 let orders = [];
 let currentFilter = 'unpaid';
 const pendingPayments = new Map();
+const menuAvailability = {};
 
 const showDashboard = () => { loginPanel.classList.add('hidden'); dashboard.classList.remove('hidden'); loadOrders(); };
 
@@ -21,9 +22,36 @@ async function loadOrders() {
   document.querySelector('#orderCount').textContent = orders.length;
   document.querySelector('#unpaidCount').textContent = orders.filter(order => order.paymentStatus === 'unpaid').length;
   document.querySelector('#totalReceived').textContent = money(summary.totalReceived);
-  document.querySelector('#chickenPlatesRemaining').textContent = summary.chickenPlatesRemaining.toLocaleString('en-IN');
-  document.querySelector('#paneerPlatesRemaining').textContent = summary.paneerPlatesRemaining.toLocaleString('en-IN');
+  document.querySelector('#vegMomoPlatesRemaining').textContent = summary.vegMomoPlatesRemaining.toLocaleString('en-IN');
+  document.querySelector('#nonVegMomoPlatesRemaining').textContent = summary.nonVegMomoPlatesRemaining.toLocaleString('en-IN');
+  Object.assign(menuAvailability, summary.menuAvailability || {});
+  renderMenuAvailability();
   renderOrders();
+}
+
+function renderMenuAvailability() {
+  document.querySelectorAll('[data-menu-item]').forEach(button => {
+    const enabled = menuAvailability[button.dataset.menuItem] !== false;
+    button.disabled = false;
+    button.classList.toggle('disabled', !enabled);
+    button.setAttribute('aria-pressed', String(!enabled));
+    button.querySelector('strong').textContent = enabled ? 'Available' : 'Disabled';
+  });
+}
+
+async function updateMenuAvailability(item, enabled, button) {
+  button.disabled = true;
+  try {
+    const result = await fetch(`/api/admin/menu/${item}/availability`, { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) });
+    const payload = await result.json();
+    if (!result.ok) throw new Error(payload.error || 'Unable to update menu availability.');
+    Object.assign(menuAvailability, payload.menuAvailability || {});
+    renderMenuAvailability();
+  } catch (error) {
+    button.disabled = false;
+    renderMenuAvailability();
+    window.alert(error.message || 'Unable to update menu availability.');
+  }
 }
 
 function renderOrders() {
@@ -35,7 +63,16 @@ function renderOrders() {
 
   const visibleOrders = orders.filter(order => order.paymentStatus === currentFilter);
   orderList.innerHTML = visibleOrders.length ? visibleOrders.map(order => {
-    const items = [order.chicken && `${order.chicken} Chicken`, order.paneer && `${order.paneer} Paneer`].filter(Boolean).join(' · ');
+    const items = [
+      order.vegMomoSteam && `${order.vegMomoSteam} Veg Steam`,
+      order.nonVegMomoSteam && `${order.nonVegMomoSteam} Non-veg Steam`,
+      order.kotheyVegMomo && `${order.kotheyVegMomo} Kothey Veg`,
+      order.kotheyNonVegMomo && `${order.kotheyNonVegMomo} Kothey Non-veg`,
+      order.soupVeg && `${order.soupVeg} Soup Veg`,
+      order.soupNonVeg && `${order.soupNonVeg} Soup Non-veg`,
+      order.chicken && `${order.chicken} Chicken`,
+      order.paneer && `${order.paneer} Paneer`
+    ].filter(Boolean).join(' · ');
     const time = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(order.createdAt));
     const pending = pendingPayments.get(order.id);
     const paymentButton = pending
@@ -100,6 +137,10 @@ orderList.addEventListener('click', async event => {
 document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
   currentFilter = button.dataset.filter;
   renderOrders();
+}));
+document.querySelectorAll('[data-menu-item]').forEach(button => button.addEventListener('click', () => {
+  const item = button.dataset.menuItem;
+  updateMenuAvailability(item, menuAvailability[item] === false, button);
 }));
 document.querySelector('#refresh').addEventListener('click', loadOrders);
 document.querySelector('#logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });

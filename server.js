@@ -41,6 +41,12 @@ function serializeOrder(order) {
     id: order.id,
     customerId: order.customer_id,
     token: Number(order.token),
+    vegMomoSteam: order.veg_momo_steam || 0,
+    nonVegMomoSteam: order.non_veg_momo_steam || 0,
+    kotheyVegMomo: order.kothey_veg_momo || 0,
+    kotheyNonVegMomo: order.kothey_non_veg_momo || 0,
+    soupVeg: order.soup_veg || 0,
+    soupNonVeg: order.soup_non_veg || 0,
     chicken: order.chicken,
     paneer: order.paneer,
     total: order.total,
@@ -115,10 +121,10 @@ function getPublicUrl(request) {
 }
 
 app.post('/api/orders', async (request, response, next) => {
-  const chicken = Number.parseInt(request.body.chicken, 10) || 0;
-  const paneer = Number.parseInt(request.body.paneer, 10) || 0;
-  if (chicken < 0 || paneer < 0 || chicken + paneer < 1 || chicken > 50 || paneer > 50) {
-    return response.status(400).json({ error: 'Please select at least one plate (up to 50 of each type).' });
+  const itemNames = ['vegMomoSteam', 'nonVegMomoSteam', 'kotheyVegMomo', 'kotheyNonVegMomo', 'soupVeg', 'soupNonVeg'];
+  const quantities = Object.fromEntries(itemNames.map(name => [name, Number.parseInt(request.body[name], 10) || 0]));
+  if (itemNames.some(name => quantities[name] < 0 || quantities[name] > 50) || itemNames.every(name => quantities[name] === 0)) {
+    return response.status(400).json({ error: 'Please select at least one item (up to 50 of each type).' });
   }
 
   try {
@@ -126,13 +132,17 @@ app.post('/api/orders', async (request, response, next) => {
     const { data, error } = await supabase
       .rpc('create_order', {
         p_customer_id: customerId,
-        p_chicken: chicken,
-        p_paneer: paneer
+        p_veg_momo_steam: quantities.vegMomoSteam,
+        p_non_veg_momo_steam: quantities.nonVegMomoSteam,
+        p_kothey_veg_momo: quantities.kotheyVegMomo,
+        p_kothey_non_veg_momo: quantities.kotheyNonVegMomo,
+        p_soup_veg: quantities.soupVeg,
+        p_soup_non_veg: quantities.soupNonVeg
       })
       .single();
 
     if (error) {
-      if (error.code === 'P0001' && error.message.startsWith('Not enough ')) {
+      if (error.code === 'P0001' && (error.message.startsWith('Not enough ') || error.message.endsWith('is currently unavailable.'))) {
         return response.status(409).json({ error: error.message });
       }
       throw databaseError(error);
@@ -163,15 +173,23 @@ app.get('/api/inventory', async (request, response, next) => {
   try {
     const { data, error } = await supabase
       .from('app_settings')
-      .select('chicken_plates_remaining, paneer_plates_remaining')
+      .select('veg_momo_plates_remaining, non_veg_momo_plates_remaining, menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled')
       .eq('id', true)
       .single();
 
     if (error) throw databaseError(error);
     response.setHeader('Cache-Control', 'no-store');
     response.json({
-      chicken: data.chicken_plates_remaining,
-      paneer: data.paneer_plates_remaining
+      vegMomo: data.veg_momo_plates_remaining,
+      nonVegMomo: data.non_veg_momo_plates_remaining,
+      menuAvailability: {
+        vegMomoSteam: data.menu_veg_momo_steam_enabled,
+        nonVegMomoSteam: data.menu_non_veg_momo_steam_enabled,
+        kotheyVegMomo: data.menu_kothey_veg_momo_enabled,
+        kotheyNonVegMomo: data.menu_kothey_non_veg_momo_enabled,
+        soupVeg: data.menu_soup_veg_enabled,
+        soupNonVeg: data.menu_soup_non_veg_enabled
+      }
     });
   } catch (error) {
     next(error);
@@ -205,7 +223,7 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
   try {
     const [{ data: orders, error: ordersError }, { data: settings, error: settingsError }] = await Promise.all([
       supabase.from('orders').select('total, payment_status'),
-      supabase.from('app_settings').select('chicken_plates_remaining, paneer_plates_remaining').eq('id', true).single()
+      supabase.from('app_settings').select('veg_momo_plates_remaining, non_veg_momo_plates_remaining, menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled').eq('id', true).single()
     ]);
 
     if (ordersError) throw databaseError(ordersError);
@@ -217,8 +235,55 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
 
     response.json({
       totalReceived,
-      chickenPlatesRemaining: settings.chicken_plates_remaining,
-      paneerPlatesRemaining: settings.paneer_plates_remaining
+      vegMomoPlatesRemaining: settings.veg_momo_plates_remaining,
+      nonVegMomoPlatesRemaining: settings.non_veg_momo_plates_remaining,
+      menuAvailability: {
+        vegMomoSteam: settings.menu_veg_momo_steam_enabled,
+        nonVegMomoSteam: settings.menu_non_veg_momo_steam_enabled,
+        kotheyVegMomo: settings.menu_kothey_veg_momo_enabled,
+        kotheyNonVegMomo: settings.menu_kothey_non_veg_momo_enabled,
+        soupVeg: settings.menu_soup_veg_enabled,
+        soupNonVeg: settings.menu_soup_non_veg_enabled
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const menuAvailabilityColumns = {
+  vegMomoSteam: 'menu_veg_momo_steam_enabled',
+  nonVegMomoSteam: 'menu_non_veg_momo_steam_enabled',
+  kotheyVegMomo: 'menu_kothey_veg_momo_enabled',
+  kotheyNonVegMomo: 'menu_kothey_non_veg_momo_enabled',
+  soupVeg: 'menu_soup_veg_enabled',
+  soupNonVeg: 'menu_soup_non_veg_enabled'
+};
+
+app.patch('/api/admin/menu/:item/availability', adminOnly, async (request, response, next) => {
+  const column = menuAvailabilityColumns[request.params.item];
+  if (!column || typeof request.body.enabled !== 'boolean') {
+    return response.status(400).json({ error: 'Invalid menu availability update.' });
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .update({ [column]: request.body.enabled, updated_at: new Date().toISOString() })
+      .eq('id', true)
+      .select('menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled')
+      .single();
+
+    if (error) throw databaseError(error);
+    response.json({
+      menuAvailability: {
+        vegMomoSteam: data.menu_veg_momo_steam_enabled,
+        nonVegMomoSteam: data.menu_non_veg_momo_steam_enabled,
+        kotheyVegMomo: data.menu_kothey_veg_momo_enabled,
+        kotheyNonVegMomo: data.menu_kothey_non_veg_momo_enabled,
+        soupVeg: data.menu_soup_veg_enabled,
+        soupNonVeg: data.menu_soup_non_veg_enabled
+      }
     });
   } catch (error) {
     next(error);
