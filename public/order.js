@@ -1,6 +1,7 @@
 const quantities = { chicken: 0, paneer: 0 };
 const rates = { chicken: 79, paneer: 69 };
 const money = value => `₹${value.toLocaleString('en-IN')}`;
+const availability = { chicken: null, paneer: null };
 let orderHistory = [];
 let currentView = 'history';
 
@@ -99,8 +100,39 @@ const updateOrder = () => {
   document.querySelector('#paneerCount').textContent = quantities.paneer;
   const total = quantities.chicken * rates.chicken + quantities.paneer * rates.paneer;
   document.querySelector('#total').textContent = money(total);
+  updateAvailabilityControls();
   document.querySelector('#placeOrder').disabled = total === 0;
   document.querySelector('#orderMessage').textContent = total ? 'Your order will be sent straight to the kitchen.' : 'Choose one or more plates to continue.';
+};
+
+function updateAvailabilityControls() {
+  for (const kind of ['chicken', 'paneer']) {
+    const stock = availability[kind];
+    const row = document.querySelector(`#${kind}Count`).closest('.item-row');
+    const plusButton = row.querySelector(`[data-change="${kind}:1"]`);
+    const message = document.querySelector(`#${kind}Availability`);
+    const unavailable = stock === 0;
+
+    if (stock !== null && quantities[kind] > stock) quantities[kind] = stock;
+    plusButton.disabled = stock === 0 || (stock !== null && quantities[kind] >= stock);
+    row.classList.toggle('unavailable', unavailable);
+    if (stock === null) message.textContent = 'Checking availability…';
+    else if (stock === 0) message.textContent = 'Not available at the moment';
+    else message.textContent = `${stock.toLocaleString('en-IN')} plates remaining`;
+  }
+};
+
+async function loadInventory() {
+  try {
+    const result = await fetch('/api/inventory', { credentials: 'same-origin', cache: 'no-store' });
+    if (!result.ok) return;
+    const inventory = await result.json();
+    availability.chicken = Number(inventory.chicken);
+    availability.paneer = Number(inventory.paneer);
+    updateOrder();
+  } catch (error) {
+    // The server still enforces inventory if this public status request fails.
+  }
 };
 document.querySelectorAll('[data-change]').forEach(button => button.addEventListener('click', event => {
   event.preventDefault();
@@ -123,10 +155,12 @@ document.querySelector('#placeOrder').addEventListener('click', async event => {
     }
     if (!result.ok) throw new Error(order.error);
     saveOrder(order);
+    await loadInventory();
     currentView = 'history';
     renderOrderHistory();
   } catch (error) {
     document.querySelector('#orderMessage').textContent = error.message || 'Unable to create your token. Please try again.';
+    await loadInventory();
     button.disabled = false; button.textContent = 'Get token';
   }
 });
@@ -157,4 +191,6 @@ window.addEventListener('storage', event => {
 updateOrder();
 renderOrderHistory();
 loadServerOrderHistory();
+loadInventory();
 setInterval(loadServerOrderHistory, 5000);
+setInterval(loadInventory, 10000);

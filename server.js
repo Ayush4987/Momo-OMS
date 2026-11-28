@@ -159,6 +159,25 @@ app.get('/api/orders/tokens', async (request, response, next) => {
   }
 });
 
+app.get('/api/inventory', async (request, response, next) => {
+  try {
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('chicken_plates_remaining, paneer_plates_remaining')
+      .eq('id', true)
+      .single();
+
+    if (error) throw databaseError(error);
+    response.setHeader('Cache-Control', 'no-store');
+    response.json({
+      chicken: data.chicken_plates_remaining,
+      paneer: data.paneer_plates_remaining
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post('/api/admin/login', (request, response) => {
   if (String(request.body.pin || '') !== ADMIN_PIN) {
     return response.status(401).json({ error: 'That PIN is not correct.' });
@@ -200,31 +219,6 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
       totalReceived,
       chickenPlatesRemaining: settings.chicken_plates_remaining,
       paneerPlatesRemaining: settings.paneer_plates_remaining
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.patch('/api/admin/inventory', adminOnly, async (request, response, next) => {
-  const chickenPlatesRemaining = Number.parseInt(request.body.chickenPlatesRemaining, 10);
-  const paneerPlatesRemaining = Number.parseInt(request.body.paneerPlatesRemaining, 10);
-  if (![chickenPlatesRemaining, paneerPlatesRemaining].every(value => Number.isInteger(value) && value >= 0 && value <= 100000)) {
-    return response.status(400).json({ error: 'Enter chicken and paneer counts from 0 to 100,000.' });
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from('app_settings')
-      .update({ chicken_plates_remaining: chickenPlatesRemaining, paneer_plates_remaining: paneerPlatesRemaining, updated_at: new Date().toISOString() })
-      .eq('id', true)
-      .select('chicken_plates_remaining, paneer_plates_remaining')
-      .single();
-
-    if (error) throw databaseError(error);
-    response.json({
-      chickenPlatesRemaining: data.chicken_plates_remaining,
-      paneerPlatesRemaining: data.paneer_plates_remaining
     });
   } catch (error) {
     next(error);

@@ -23,8 +23,6 @@ async function loadOrders() {
   document.querySelector('#totalReceived').textContent = money(summary.totalReceived);
   document.querySelector('#chickenPlatesRemaining').textContent = summary.chickenPlatesRemaining.toLocaleString('en-IN');
   document.querySelector('#paneerPlatesRemaining').textContent = summary.paneerPlatesRemaining.toLocaleString('en-IN');
-  document.querySelector('#chickenPlatesInput').value = summary.chickenPlatesRemaining;
-  document.querySelector('#paneerPlatesInput').value = summary.paneerPlatesRemaining;
   renderOrders();
 }
 
@@ -104,24 +102,6 @@ document.querySelectorAll('[data-filter]').forEach(button => button.addEventList
   renderOrders();
 }));
 document.querySelector('#refresh').addEventListener('click', loadOrders);
-document.querySelector('#inventoryForm').addEventListener('submit', async event => {
-  event.preventDefault();
-  const message = document.querySelector('#inventoryMessage');
-  const button = event.currentTarget.querySelector('button');
-  button.disabled = true;
-  message.textContent = 'Saving…';
-  try {
-    const result = await fetch('/api/admin/inventory', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chickenPlatesRemaining: document.querySelector('#chickenPlatesInput').value, paneerPlatesRemaining: document.querySelector('#paneerPlatesInput').value }) });
-    const data = await result.json();
-    if (!result.ok) throw new Error(data.error || 'Unable to save plate count.');
-    message.textContent = 'Plate count saved.';
-    await loadOrders();
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
 document.querySelector('#logout').addEventListener('click', async () => { await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }); dashboard.classList.add('hidden'); loginPanel.classList.remove('hidden'); });
 loadOrders();
 setInterval(() => { if (!dashboard.classList.contains('hidden')) loadOrders(); }, 15000);

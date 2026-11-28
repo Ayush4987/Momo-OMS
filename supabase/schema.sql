@@ -18,8 +18,8 @@ create table if not exists public.orders (
 create table if not exists public.app_settings (
   id boolean primary key default true check (id),
   plates_remaining integer not null default 0 check (plates_remaining >= 0),
-  chicken_plates_remaining integer not null default 0 check (chicken_plates_remaining >= 0),
-  paneer_plates_remaining integer not null default 0 check (paneer_plates_remaining >= 0),
+  chicken_plates_remaining integer not null default 120 check (chicken_plates_remaining >= 0),
+  paneer_plates_remaining integer not null default 60 check (paneer_plates_remaining >= 0),
   updated_at timestamptz not null default now()
 );
 
@@ -30,8 +30,11 @@ on conflict (id) do nothing;
 alter table public.app_settings enable row level security;
 
 alter table public.app_settings
-  add column if not exists chicken_plates_remaining integer not null default 0 check (chicken_plates_remaining >= 0),
-  add column if not exists paneer_plates_remaining integer not null default 0 check (paneer_plates_remaining >= 0);
+  add column if not exists chicken_plates_remaining integer not null default 120 check (chicken_plates_remaining >= 0),
+  add column if not exists paneer_plates_remaining integer not null default 60 check (paneer_plates_remaining >= 0);
+
+alter table public.app_settings alter column chicken_plates_remaining set default 120;
+alter table public.app_settings alter column paneer_plates_remaining set default 60;
 
 create index if not exists orders_customer_token_idx
   on public.orders (customer_id, token desc);
@@ -72,6 +75,11 @@ begin
 
   if not exists (select 1 from public.orders) then
     perform setval('public.orders_token_seq', 1, false);
+    update public.app_settings
+       set chicken_plates_remaining = 120,
+           paneer_plates_remaining = 60,
+           updated_at = now()
+     where id = true;
   end if;
 
   return null;
@@ -90,10 +98,20 @@ create trigger orders_reset_token_when_empty
 after delete on public.orders
 for each row execute function public.reset_order_token_when_empty();
 
+drop trigger if exists orders_reset_token_when_truncated on public.orders;
+create trigger orders_reset_token_when_truncated
+after truncate on public.orders
+for each statement execute function public.reset_order_token_when_empty();
+
 do $$
 begin
   if not exists (select 1 from public.orders) then
     perform setval('public.orders_token_seq', 1, false);
+    update public.app_settings
+       set chicken_plates_remaining = 120,
+           paneer_plates_remaining = 60,
+           updated_at = now()
+     where id = true;
   end if;
 end;
 $$;
@@ -167,5 +185,5 @@ $$;
 grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.orders to service_role;
 grant usage, select on sequence public.orders_token_seq to service_role;
-grant select, update on table public.app_settings to service_role;
+grant select on table public.app_settings to service_role;
 grant execute on function public.create_order(uuid, integer, integer) to service_role;
