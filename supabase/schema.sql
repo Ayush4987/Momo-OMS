@@ -147,8 +147,8 @@ begin
 end;
 $$;
 
--- Create an order and consume its plates atomically. The settings row lock
--- prevents concurrent customers from overselling the remaining inventory.
+-- Create an order atomically. Menu availability is controlled by the six
+-- menu_*_enabled flags; the legacy momo inventory columns are not used.
 drop function if exists public.create_order(uuid, integer, integer);
 create or replace function public.create_order(
   p_customer_id uuid,
@@ -166,10 +166,6 @@ set search_path = public, pg_catalog
 as $$
 declare
   v_order public.orders;
-  v_veg_remaining integer;
-  v_non_veg_remaining integer;
-  v_veg_requested integer;
-  v_non_veg_requested integer;
   v_menu_veg_momo_steam_enabled boolean;
   v_menu_non_veg_momo_steam_enabled boolean;
   v_menu_kothey_veg_momo_enabled boolean;
@@ -186,26 +182,15 @@ begin
       message = 'Please select at least one item (up to 50 of each type).';
   end if;
 
-  v_veg_requested := p_veg_momo_steam + p_kothey_veg_momo;
-  v_non_veg_requested := p_non_veg_momo_steam + p_kothey_non_veg_momo;
-
-  select veg_momo_plates_remaining, non_veg_momo_plates_remaining,
-         menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled,
+  select menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled,
          menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled,
          menu_soup_veg_enabled, menu_soup_non_veg_enabled
-    into v_veg_remaining, v_non_veg_remaining,
-         v_menu_veg_momo_steam_enabled, v_menu_non_veg_momo_steam_enabled,
+    into v_menu_veg_momo_steam_enabled, v_menu_non_veg_momo_steam_enabled,
          v_menu_kothey_veg_momo_enabled, v_menu_kothey_non_veg_momo_enabled,
          v_menu_soup_veg_enabled, v_menu_soup_non_veg_enabled
     from public.app_settings
    where id = true
    for update;
-
-  if v_veg_remaining is null or v_non_veg_remaining is null then
-    raise exception using
-      errcode = 'P0001',
-      message = 'Plate inventory has not been configured.';
-  end if;
 
   if p_veg_momo_steam > 0 and not v_menu_veg_momo_steam_enabled then
     raise exception using errcode = 'P0001', message = 'Veg momo steam is currently unavailable.';
@@ -226,28 +211,10 @@ begin
     raise exception using errcode = 'P0001', message = 'Soup non veg is currently unavailable.';
   end if;
 
-  if v_veg_remaining < v_veg_requested then
-    raise exception using
-      errcode = 'P0001',
-      message = 'Not enough veg momo plates remaining.';
-  end if;
-
-  if v_non_veg_remaining < v_non_veg_requested then
-    raise exception using
-      errcode = 'P0001',
-      message = 'Not enough non-veg momo plates remaining.';
-  end if;
-
   insert into public.orders (customer_id, veg_momo_steam, non_veg_momo_steam, kothey_veg_momo, kothey_non_veg_momo, soup_veg, soup_non_veg, total)
   values (p_customer_id, p_veg_momo_steam, p_non_veg_momo_steam, p_kothey_veg_momo, p_kothey_non_veg_momo, p_soup_veg, p_soup_non_veg,
     p_veg_momo_steam * 69 + p_non_veg_momo_steam * 79 + p_kothey_veg_momo * 99 + p_kothey_non_veg_momo * 119 + p_soup_veg * 45 + p_soup_non_veg * 49)
   returning * into v_order;
-
-  update public.app_settings
-     set veg_momo_plates_remaining = veg_momo_plates_remaining - v_veg_requested,
-         non_veg_momo_plates_remaining = non_veg_momo_plates_remaining - v_non_veg_requested,
-         updated_at = now()
-   where id = true;
 
   return v_order;
 end;

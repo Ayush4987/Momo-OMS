@@ -22,8 +22,6 @@ async function loadOrders() {
   document.querySelector('#orderCount').textContent = orders.length;
   document.querySelector('#unpaidCount').textContent = orders.filter(order => order.paymentStatus === 'unpaid').length;
   document.querySelector('#totalReceived').textContent = money(summary.totalReceived);
-  document.querySelector('#vegMomoPlatesRemaining').textContent = summary.vegMomoPlatesRemaining.toLocaleString('en-IN');
-  document.querySelector('#nonVegMomoPlatesRemaining').textContent = summary.nonVegMomoPlatesRemaining.toLocaleString('en-IN');
   Object.assign(menuAvailability, summary.menuAvailability || {});
   renderMenuAvailability();
   renderOrders();

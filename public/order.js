@@ -9,9 +9,7 @@ const quantities = {
 
 const rates = { vegMomoSteam: 69, nonVegMomoSteam: 79, kotheyVegMomo: 99, kotheyNonVegMomo: 119, soupVeg: 45, soupNonVeg: 49 };
 const itemLabels = { vegMomoSteam: 'Veg momo steam', nonVegMomoSteam: 'Non veg momo steam', kotheyVegMomo: 'Kothey veg momo', kotheyNonVegMomo: 'Kothey non veg momo', soupVeg: 'Soup veg', soupNonVeg: 'Soup non veg' };
-const poolFor = { vegMomoSteam: 'vegMomo', kotheyVegMomo: 'vegMomo', nonVegMomoSteam: 'nonVegMomo', kotheyNonVegMomo: 'nonVegMomo' };
 const money = value => `₹${value.toLocaleString('en-IN')}`;
-const availability = { vegMomo: null, nonVegMomo: null };
 const menuAvailability = { vegMomoSteam: true, nonVegMomoSteam: true, kotheyVegMomo: true, kotheyNonVegMomo: true, soupVeg: true, soupNonVeg: true };
 let orderHistory = [];
 let currentView = 'history';
@@ -71,16 +69,12 @@ function updateOrder() {
 }
 
 function updateAvailabilityControls() {
-  const selected = { vegMomo: quantities.vegMomoSteam + quantities.kotheyVegMomo, nonVegMomo: quantities.nonVegMomoSteam + quantities.kotheyNonVegMomo };
   for (const kind of Object.keys(quantities)) {
-    const pool = poolFor[kind] || null; const stock = pool ? availability[pool] : null;
     const row = document.querySelector(`[data-kind="${kind}"]`); const plusButton = row.querySelector(`[data-change="${kind}:1"]`); const message = row.querySelector('.availability');
     const enabled = menuAvailability[kind] !== false;
-    const poolUnavailable = pool !== null && stock === 0;
-    const unavailable = !enabled || poolUnavailable;
+    const unavailable = !enabled;
     row.querySelectorAll('.stepper button').forEach(button => {
-      const atPoolLimit = pool !== null && stock !== null && button.dataset.change === `${kind}:1` && selected[pool] >= stock;
-      button.disabled = unavailable || atPoolLimit;
+      button.disabled = unavailable;
     });
     row.classList.toggle('unavailable', unavailable);
     message.textContent = unavailable ? 'Not available at the moment' : '';
@@ -91,7 +85,7 @@ async function loadInventory() {
   try {
     const result = await fetch('/api/inventory', { credentials: 'same-origin', cache: 'no-store' });
     if (!result.ok) return;
-    const inventory = await result.json(); availability.vegMomo = Number(inventory.vegMomo); availability.nonVegMomo = Number(inventory.nonVegMomo); Object.assign(menuAvailability, inventory.menuAvailability || {}); updateOrder();
+    const inventory = await result.json(); Object.assign(menuAvailability, inventory.menuAvailability || {}); updateOrder();
   } catch (error) { /* Server-side validation remains active. */ }
 }
 

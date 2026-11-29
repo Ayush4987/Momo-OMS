@@ -173,15 +173,13 @@ app.get('/api/inventory', async (request, response, next) => {
   try {
     const { data, error } = await supabase
       .from('app_settings')
-      .select('veg_momo_plates_remaining, non_veg_momo_plates_remaining, menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled')
+      .select('menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled')
       .eq('id', true)
       .single();
 
     if (error) throw databaseError(error);
     response.setHeader('Cache-Control', 'no-store');
     response.json({
-      vegMomo: data.veg_momo_plates_remaining,
-      nonVegMomo: data.non_veg_momo_plates_remaining,
       menuAvailability: {
         vegMomoSteam: data.menu_veg_momo_steam_enabled,
         nonVegMomoSteam: data.menu_non_veg_momo_steam_enabled,
@@ -223,7 +221,7 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
   try {
     const [{ data: orders, error: ordersError }, { data: settings, error: settingsError }] = await Promise.all([
       supabase.from('orders').select('total, payment_status'),
-      supabase.from('app_settings').select('veg_momo_plates_remaining, non_veg_momo_plates_remaining, menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled').eq('id', true).single()
+      supabase.from('app_settings').select('menu_veg_momo_steam_enabled, menu_non_veg_momo_steam_enabled, menu_kothey_veg_momo_enabled, menu_kothey_non_veg_momo_enabled, menu_soup_veg_enabled, menu_soup_non_veg_enabled').eq('id', true).single()
     ]);
 
     if (ordersError) throw databaseError(ordersError);
@@ -235,8 +233,6 @@ app.get('/api/admin/summary', adminOnly, async (request, response, next) => {
 
     response.json({
       totalReceived,
-      vegMomoPlatesRemaining: settings.veg_momo_plates_remaining,
-      nonVegMomoPlatesRemaining: settings.non_veg_momo_plates_remaining,
       menuAvailability: {
         vegMomoSteam: settings.menu_veg_momo_steam_enabled,
         nonVegMomoSteam: settings.menu_non_veg_momo_steam_enabled,
